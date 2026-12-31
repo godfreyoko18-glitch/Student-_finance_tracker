@@ -1,0 +1,218 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Student Finance Tracker</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:Arial,sans-serif;background:#f4f6fb;color:#202638;padding:20px}
+header{background:#172b4d;color:white;padding:25px;border-radius:16px;margin-bottom:20px}
+header h1{font-size:25px;margin-bottom:8px}
+header p{color:#cbd5e1;font-size:13px}
+.container{max-width:900px;margin:auto}
+.cards{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;margin-bottom:20px}
+.card{background:white;padding:18px;border-radius:13px;box-shadow:0 2px 10px #00000008}
+.card small{color:#697386}
+.card h2{font-size:22px;margin-top:10px}
+.green{color:#15966a}
+.red{color:#dc4545}
+section{background:white;padding:20px;border-radius:13px;margin-bottom:18px}
+h3{margin-bottom:15px}
+form{display:grid;gap:12px}
+input,select,button{width:100%;padding:13px;border:1px solid #d9deea;border-radius:8px;font-size:15px}
+button{background:#2459d3;color:white;border:0;font-weight:bold;cursor:pointer}
+button:hover{opacity:.9}
+.actions{display:flex;gap:10px}
+.actions button{flex:1}
+table{width:100%;border-collapse:collapse;font-size:13px}
+td,th{text-align:left;padding:12px 5px;border-bottom:1px solid #eee}
+.delete{background:#dc4545;padding:7px;font-size:12px;width:auto}
+.empty{text-align:center;color:#888;padding:20px}
+.goal{background:#e9edf5;height:12px;border-radius:10px;overflow:hidden;margin:12px 0}
+.progress{background:#15966a;height:100%;width:0}
+footer{text-align:center;color:#888;font-size:12px;padding:20px}
+@media(max-width:450px){body{padding:12px}.cards{gap:8px}.card{padding:13px}.card h2{font-size:18px}section{padding:15px}}
+</style>
+</head>
+<body>
+<div class="container">
+
+<header>
+<h1>Student Finance Tracker</h1>
+<p>Manage your money. Track your progress. Build better habits.</p>
+</header>
+
+<div class="cards">
+<div class="card">
+<small>Total Balance</small>
+<h2 id="balance">₦0</h2>
+</div>
+<div class="card">
+<small>Total Income</small>
+<h2 class="green" id="income">₦0</h2>
+</div>
+<div class="card">
+<small>Total Expenses</small>
+<h2 class="red" id="expenses">₦0</h2>
+</div>
+<div class="card">
+<small>Number of Transactions</small>
+<h2 id="count">0</h2>
+</div>
+</div>
+
+<section>
+<h3>Add Transaction</h3>
+<form id="transactionForm">
+<input id="description" placeholder="Description (e.g. Allowance)" required>
+<input id="amount" type="number" min="0.01" step="0.01" placeholder="Amount in naira" required>
+<select id="type">
+<option value="income">Income</option>
+<option value="expense">Expense</option>
+</select>
+<select id="category">
+<option>Allowance</option>
+<option>Food</option>
+<option>Transport</option>
+<option>Education</option>
+<option>Shopping</option>
+<option>Other</option>
+</select>
+<input id="date" type="date" required>
+<button type="submit">Add Transaction</button>
+</form>
+</section>
+
+<section>
+<h3>Savings Goal</h3>
+<input id="goal" type="number" min="0" placeholder="Enter your savings target in ₦">
+<div class="goal"><div class="progress" id="progress"></div></div>
+<p id="goalText">Set a savings goal to get started.</p>
+</section>
+
+<section>
+<h3>Transaction History</h3>
+<input id="search" placeholder="Search transactions...">
+<div style="overflow-x:auto;margin-top:12px">
+<table>
+<thead><tr><th>Description</th><th>Type</th><th>Amount</th><th></th></tr></thead>
+<tbody id="history"></tbody>
+</table>
+</div>
+<p class="empty" id="empty">No transactions recorded yet.</p>
+</section>
+
+<section>
+<h3>Data Management</h3>
+<div class="actions">
+<button type="button" id="export">Export CSV</button>
+<button type="button" id="clear" style="background:#dc4545">Clear All</button>
+</div>
+</section>
+
+<footer>Student Finance Tracker · Open Source · MIT License</footer>
+</div>
+
+<script>
+let transactions = JSON.parse(localStorage.getItem("studentFinanceTransactions") || "[]");
+let savingsGoal = Number(localStorage.getItem("studentFinanceGoal") || 0);
+
+const money = n => "₦" + n.toLocaleString("en-NG",{minimumFractionDigits:2,maximumFractionDigits:2});
+
+function save(){
+localStorage.setItem("studentFinanceTransactions",JSON.stringify(transactions));
+localStorage.setItem("studentFinanceGoal",savingsGoal);
+render();
+}
+
+function render(){
+let income=transactions.filter(t=>t.type==="income").reduce((s,t)=>s+t.amount,0);
+let expenses=transactions.filter(t=>t.type==="expense").reduce((s,t)=>s+t.amount,0);
+let balance=income-expenses;
+
+document.getElementById("balance").textContent=money(balance);
+document.getElementById("income").textContent=money(income);
+document.getElementById("expenses").textContent=money(expenses);
+document.getElementById("count").textContent=transactions.length;
+
+let goal=savingsGoal;
+document.getElementById("goal").value=goal||"";
+let percent=goal>0?Math.max(0,Math.min(100,balance/goal*100)):0;
+document.getElementById("progress").style.width=percent+"%";
+document.getElementById("goalText").textContent=goal>0?money(Math.max(0,balance))+" of "+money(goal)+" ("+percent.toFixed(1)+"%)":"Set a savings goal to get started.";
+
+let query=document.getElementById("search").value.toLowerCase();
+let filtered=transactions.filter(t=>t.description.toLowerCase().includes(query)||t.category.toLowerCase().includes(query));
+document.getElementById("history").innerHTML=filtered.map(t=>`
+<tr>
+<td>${escapeHTML(t.description)}<br><small>${escapeHTML(t.date)}</small></td>
+<td>${t.type}</td>
+<td class="${t.type==="income"?"green":"red"}">${t.type==="income"?"+":"-"}${money(t.amount)}</td>
+<td><button class="delete" onclick="removeTransaction('${t.id}')">Delete</button></td>
+</tr>`).join("");
+document.getElementById("empty").style.display=filtered.length?"none":"block";
+}
+
+function escapeHTML(s){
+return String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+
+document.getElementById("date").value=new Date().toISOString().slice(0,10);
+
+document.getElementById("transactionForm").addEventListener("submit",e=>{
+e.preventDefault();
+let description=document.getElementById("description").value.trim();
+let amount=Number(document.getElementById("amount").value);
+if(!description||!Number.isFinite(amount)||amount<=0)return;
+transactions.unshift({
+id:Date.now().toString()+Math.random().toString(36).slice(2),
+description,
+amount,
+type:document.getElementById("type").value,
+category:document.getElementById("category").value,
+date:document.getElementById("date").value
+});
+e.target.reset();
+document.getElementById("date").value=new Date().toISOString().slice(0,10);
+save();
+});
+
+function removeTransaction(id){
+if(confirm("Delete this transaction?")){
+transactions=transactions.filter(t=>t.id!==id);
+save();
+}
+}
+
+document.getElementById("goal").addEventListener("change",e=>{
+savingsGoal=Math.max(0,Number(e.target.value)||0);
+save();
+});
+
+document.getElementById("search").addEventListener("input",render);
+
+document.getElementById("clear").addEventListener("click",()=>{
+if(confirm("Permanently delete all transactions?")){
+transactions=[];
+save();
+}
+});
+
+document.getElementById("export").addEventListener("click",()=>{
+let rows=[["Description","Amount","Type","Category","Date"],...transactions.map(t=>[t.description,t.amount,t.type,t.category,t.date])];
+let csv=rows.map(r=>r.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(",")).join("\n");
+let blob=new Blob([csv],{type:"text/csv"});
+let url=URL.createObjectURL(blob);
+let a=document.createElement("a");
+a.href=url;
+a.download="student-finance-transactions.csv";
+a.click();
+URL.revokeObjectURL(url);
+});
+
+render();
+</script>
+</body>
+</html>
